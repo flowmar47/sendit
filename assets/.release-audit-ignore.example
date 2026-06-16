@@ -1,0 +1,31 @@
+# .release-audit-ignore
+#
+# Whitelist patterns for the Sendit audit scanner.
+# Copy to your project root as `.release-audit-ignore`
+#
+# Each non-empty, non-comment line is a regex matched against:
+#   - finding content (the matched line text)
+#   - finding file path
+#
+# If either matches, the finding is excluded from the report.
+# Use --no-audit-ignore on the scanner CLI to bypass this file.
+
+# Allow TODOs with ticket references
+TODO.*PROJ-\d+
+TODO.*JIRA-\d+
+TODO.*#\d+
+
+# Allow example.com in test files only
+(?:^|/)tests?/.*example\.com
+(?:^|/)__tests__/.*example\.com
+.*\.test\.(ts|tsx|js|jsx).*example\.com
+
+# Allow intentional console.error in error reporting utilities
+(?:^|/)src/lib/(?:logger|error|sentry).*console\.error
+
+# Allow localhost in local dev config (not in src/)
+(?:^|/)\.env\.local
+(?:^|/)vite\.config\.(ts|js)
+
+# Documented stubs with explicit marker
+STUB-ALLOWED

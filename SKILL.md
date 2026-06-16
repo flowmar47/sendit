@@ -1,212 +1,225 @@
 ---
 name: sendit
-description: Sendit — audit and harden software projects to commercial release standard. Triggers on phrases like "ship it", "make this production-ready", "finalize for release", "release audit", "quick scan", "commercial quality", "harden this", or when the user wants to fix TODOs, add error handling, polish UI/UX, or run a release-readiness check. Auto-detects tech stack, runs the audit scanner for fast reproducible findings, and supports CI integration. Works across all tech stacks (web, desktop, mobile, backend, CLI).
+description: >-
+  Audit and harden software projects to commercial release standard. Use when the
+  user says "ship it", "make this production-ready", "finalize for release",
+  "release audit", "release readiness", "quick scan", "commercial quality",
+  "harden this", "pre-deploy check", or wants to fix TODOs, add error handling,
+  polish UI/UX, run release-readiness checks, or verify a project is safe to ship.
+  Works across web, desktop, mobile, backend, and CLI stacks. Auto-detects tech
+  stack, runs the audit scanner for reproducible findings, and supports CI
+  integration with JSON output and severity thresholds.
+license: MIT
+compatibility: >-
+  Requires Python 3.9+ for scripts/release_audit_scanner.py. Optional stack
+  tools (tsc, eslint, ruff, clippy, go vet, Lighthouse, axe) improve audit depth
+  when installed. Network access helps for dependency audits and Lighthouse.
+metadata:
+  version: "2.0"
+  author: ohms
 ---
 
 # Sendit
 
+## Goal
+
 Transform an incomplete or prototype-grade codebase into a commercial-release product. Every pixel, error message, and millisecond of latency must justify a price tag.
 
-## Execution Overview
+**Success looks like:** scanner clean at P1 or better, stack-appropriate quality gates passed, manual smoke tests green, release artifacts present, and a documented sign-off.
 
-The process follows a strict 4-phase protocol:
+## Operating Modes
 
-1. **Full Audit** — Scan codebase, catalog all issues, present findings
-2. **Approval Gate** — Wait for user "proceed" (or deprioritization notes)
-3. **Execution** — Fix in strict order: Errors → Gaps → UI → Performance → A11y → Security → Docs
-4. **Final Sanity Check** — Verify zero regressions, scan for forbidden patterns
+Pick one mode at the start. Do not mix modes without telling the user.
 
-## Context Gathering
+| Mode | Trigger phrases | What runs | Approval gate? |
+|------|-----------------|-----------|----------------|
+| **Quick scan** | "quick scan", "fast audit", "just run the scanner" | Scanner only (`--quick`) | No |
+| **Audit only** | "audit only", "report only", "don't fix yet" | Scanner + manual audit + report | No execution |
+| **Full protocol** | "ship it", "make production-ready", "harden this" | All 4 phases below | Yes — wait for "proceed" |
+| **Execute only** | "fix the audit findings", "execute the plan" | Phases 3–4 on known findings | Skip Phase 1 if report exists |
 
-If the user has not provided it, ask for:
+For mode selection edge cases and when **not** to use this skill, read `references/decision-rules.md`.
 
-1. **Project description** (1-2 sentences: what it does, tech stack, current state)
-2. **File structure hints** ("Main UI is in `/src/components/`, backend in `/src-tauri/src/`")
-3. **Tech stack specifics** ("Tailwind for styling, Zustand for state, React Query for server state")
+## Four-Phase Protocol (Full / Execute modes)
 
-## Project Type Detection
+```
+Phase 1: Full Audit     → catalog issues (scanner first, then manual)
+Phase 2: Approval Gate  → wait for explicit "proceed" or deprioritization notes
+Phase 3: Execution      → fix in strict priority order
+Phase 4: Final Sanity   → re-scan + verify (evidence required)
+```
 
-Before the full audit, auto-detect the tech stack to focus the audit on relevant areas. Check for these files in the project root:
+### Phase 1: Full Audit
 
-| Detection file | Tech stack | Focus areas | Skip/deprioritize |
-|---|---|---|---|
-| `package.json` | Node.js (React/Vue/Next/Nuxt) | Bundle size, TS errors, a11y, lint, env vars | Native binary checks |
-| `Cargo.toml` | Rust | Unsafe blocks, clippy, test coverage, docs | JS/CSS audits |
-| `go.mod` | Go | Race conditions, vet, test coverage, mod tidy | Package.json audits |
-| `pubspec.yaml` | Flutter/Dart | Widget tests, lint, platform channels, iOS/Android manifests | Web-specific audits |
-| `*.xcodeproj` | iOS/macOS | Provisioning, Info.plist, entitlements, App Store guidelines | Web/CSS audits |
-| `requirements.txt` / `pyproject.toml` | Python | Type hints, lint (ruff), test coverage, security (pip-audit) | JS/TS audits |
-| `Gemfile` | Ruby | Bundler audit, rubocop, test coverage | Web-specific audits |
+**1. Gather context** (skip if user already provided):
 
-Use the detected stack to weight audit categories and select appropriate tools from the Tool Recommendations section.
+- Project description (what it does, stack, current state)
+- File structure hints (e.g. "UI in `/src/components/`")
+- Release target (web app, API, mobile, CLI, internal tool)
 
-## Phase 1: Full Audit
+**2. Detect stack** — check project root for manifest files:
 
-Run the audit scanner first:
+| File | Stack | Read stack guide? |
+|------|-------|-------------------|
+| `package.json` | Node.js / React / Vue / Next / Nuxt | `references/stack-audit-guides.md` → Node |
+| `Cargo.toml` | Rust | → Rust |
+| `go.mod` | Go | → Go |
+| `pubspec.yaml` | Flutter/Dart | → Flutter |
+| `*.xcodeproj` | iOS/macOS | → Apple |
+| `requirements.txt` / `pyproject.toml` | Python | → Python |
+| `Gemfile` | Ruby | → Ruby |
+
+**3. Run the scanner** (always first — automated before manual):
 
 ```bash
 python scripts/release_audit_scanner.py <project-root> [--format json|markdown]
 ```
 
-Then manually audit for these categories (adjust focus based on the detected stack from Project Type Detection):
+**4. Supplement with stack tools** — see Tool Recommendations in `references/stack-audit-guides.md` for the detected stack.
+
+**5. Manual audit categories** (weight by stack):
 
 | Category | What to catalog |
 |----------|----------------|
-| Incomplete features | TODO comments, placeholder text ("Coming soon", "Lorem ipsum"), stub functions, unimplemented routes/views |
-| Runtime errors | Unhandled exceptions, missing error boundaries, uncaught promise rejections |
-| UI gaps | Missing states (empty, error, loading), incomplete forms, broken navigation, missing active states |
-| Performance issues | No lazy loading, missing debounce, memory leaks (unsubscribed listeners, uncleared timers) |
-| Accessibility gaps | Missing alt/aria-labels, poor contrast, no keyboard navigation, no focus management |
-| Security issues | Client-side secrets, missing input sanitization, insecure file handling, auth token exposure |
-| Build/deployment | Console.logs in source, hardcoded URLs, unused dependencies, missing env configs |
+| Incomplete features | TODOs, placeholders, stubs, unimplemented routes |
+| Runtime errors | Unhandled exceptions, missing error boundaries |
+| UI gaps | Missing empty/error/loading states, broken navigation |
+| Performance | No lazy load, missing debounce, memory leaks |
+| Accessibility | Missing alt/aria, contrast, keyboard nav |
+| Security | Client secrets, unsanitized input, token exposure |
+| Build/deploy | Debug logs, hardcoded URLs, missing env configs |
 
-### Audit Output Format
+**6. Present findings** using the template in `references/audit-templates.md`.
 
-Present a numbered audit list grouped by category. For each item include:
-- File path and line number (if applicable)
-- Severity: [P0] Blocker / [P1] High / [P2] Medium / [P3] Polish
-- One-line description of the issue
-- Proposed fix (one sentence)
+**Whitelist known issues** with `.release-audit-ignore` (see `assets/.release-audit-ignore.example`). Use `--no-audit-ignore` to bypass.
 
-### Whitelisting Known Issues
+### Phase 2: Approval Gate
 
-Create a `.release-audit-ignore` file in the project root to whitelist findings that are intentional or documented elsewhere:
+Wait for explicit user confirmation before Phase 3. Do not proceed on silence.
 
-```
-# Allow TODOs with Jira ticket numbers
-TODO.*PROJ-\d+
-# Allow example.com in test files only
-src/tests/.*example\.com
-```
+- User says **"proceed"** → start execution
+- User marks items **[POSTPONE]** → move to a postponed section; document in status updates
+- User says **"audit only"** → stop after report
 
-Each line is a regex pattern. If a finding's content or file path matches any pattern, it is excluded from the report. Use `--no-audit-ignore` to bypass the file.
+### Phase 3: Execution
 
-**Estimated time**: 10–30 min depending on project size.
-
-## Quick Scan Option
-
-If the user requests a quick scan ("just run the scanner", "quick check", "fast audit"), skip the full 4-phase protocol:
-
-1. Run the audit scanner: `python scripts/release_audit_scanner.py <project-root> --quick`
-2. Present a condensed report with findings grouped by severity
-3. Highlight only P0/P1 items for immediate attention
-4. Note that a full audit can be run later for comprehensive results
-
-Do not perform manual audit steps or the approval gate for a quick scan. Allow the user to escalate to the full protocol if desired.
-
-For JSON output suitable for CI: `--format json --severity-threshold P0`
-
-## Tool Recommendations
-
-Use these tools during the audit and execution phases according to the detected tech stack:
-
-| Category | Tools |
-|----------|-------|
-| **Type/Lint errors** | `tsc --noEmit`, `eslint`, `ruff check`, `rubocop`, `clippy`, `go vet` |
-| **Performance** | Lighthouse CI, `bundle-analyzer`, `webpack-bundle-analyzer` |
-| **Accessibility** | axe-core, pa11y, `@axe-core/cli`, Accessibility Insights |
-| **Security** | `npm audit`, `snyk`, `pip-audit`, `bundle audit`, `cargo audit` |
-| **Build verification** | Production build check (`npm run build`, `cargo build --release`, `go build`), dead code detection |
-| **Test coverage** | `jest --coverage`, `pytest --cov`, `go test -cover`, `cargo tarpaulin` |
-
-Prioritize automated tool output over manual inspection. Run the scanner first, then supplement with these tools where available.
-
-## Phase 2: Approval Gate
-
-Wait for explicit user confirmation. Do not proceed to execution without it.
-
-If user wants items deprioritized, mark them [POSTPONE] and move them to a separate section at the end of the audit.
-
-## Phase 3: Execution
-
-**Estimated time**: Variable — 30 min to several hours per step depending on scope.
-
-Execute in this exact priority order. Do not skip ahead.
-
-For the full detailed criteria of each quality gate, read `references/quality-gates.md` when reaching that gate.
-
-### Execution Order
+Execute in this **exact** order. Read `references/execution-protocol.md` for per-step actions, exit criteria, and status format. Read `references/quality-gates.md` when reaching each gate.
 
 ```
-Step 1: Error fixes and runtime stability
-Step 2: Core functionality gaps (complete every stub, remove placeholders)
-Step 3: UI/UX polish (states, transitions, empty/error/loading screens)
-Step 4: Performance optimizations (lazy loading, debounce, memory cleanup)
-Step 5: Accessibility (WCAG 2.1 AA compliance)
+Step 1: Error fixes & runtime stability
+Step 2: Core functionality gaps (stubs, placeholders)
+Step 3: UI/UX polish (states, transitions, empty/error/loading)
+Step 4: Performance (lazy load, debounce, memory cleanup)
+Step 5: Accessibility (WCAG 2.1 AA)
 Step 6: Security hardening
-Step 7: Documentation and release artifacts
+Step 7: Documentation & release artifacts
 ```
 
-For the full execution protocol including status update format and detailed per-step instructions, read `references/execution-protocol.md`.
+After **each step**, provide a status update per `references/audit-templates.md` → Status Update.
 
-After each step, provide a brief status update:
-- What was completed
-- Any decisions made (with rationale)
-- Any items bumped to [POSTPONE]
+**Git safety:** Before each step, commit if using git (`pre-step-N: …`). On regression, revert before retrying — see Rollback in `references/execution-protocol.md`.
 
-## Phase 4: Final Sanity Check
+### Phase 4: Final Sanity Check
 
-**Estimated time**: 5–10 min.
-
-Run the audit scanner again:
+Run validation loops — **evidence before assertions**:
 
 ```bash
+# 1. Re-scan (must pass at P1 or better for release)
 python scripts/release_audit_scanner.py <project-root> --severity-threshold P1 --format markdown
+
+# 2. Stack checks (examples — use stack guide for full list)
+# Node: npx tsc --noEmit && npm test && npm run build
+# Python: ruff check . && pytest
+# Rust: cargo clippy && cargo test
 ```
 
-Verify:
+Manual verification checklist — see `references/execution-protocol.md` → Final Sanity Check.
 
-- Zero `TODO`, `FIXME`, `console.log`, `console.warn`, `debugger`, `localhost`, `example.com` (intentional `console.error` diagnostics are allowed as P2)
-- Zero TypeScript errors (`tsc --noEmit` or equivalent)
-- Zero lint warnings
-- All tests pass (if test suite exists)
-- No new dependencies introduced without approval
+If shipping to production, also run `references/deploy-checklist.md`.
 
-If any forbidden patterns remain, list them explicitly and ask user whether to fix or whitelist.
+Present release sign-off using `references/audit-templates.md` → Release Sign-off.
+
+## Quick Scan (abbreviated protocol)
+
+When user requests a quick scan:
+
+```bash
+python scripts/release_audit_scanner.py <project-root> --quick
+```
+
+1. Present condensed report grouped by severity
+2. Highlight P0/P1 only
+3. Offer full audit escalation
+4. **Do not** run manual audit or approval gate
+
+CI mode: `--format json --severity-threshold P0` (exit code 1 on blockers).
 
 ## Core Constraints (Non-Negotiable)
 
-- Always run the scanner before manual audit — automated findings first, manual deepening second
-- Prefer automated checks over manual ones; use Tool Recommendations before hand-auditing
-- If the project has no test suite, flag this as **P0** rather than skipping it — no tests = not release-ready
-- No new major dependencies without explicit user approval
-- Do not change core business logic unless it's broken
-- Maintain existing code style and formatting
-- If a feature is ambiguous, implement the simplest correct version and flag it — never leave half-done
-- Every interactive element must have hover, active, focus, and disabled states
-- All async operations need try/catch with user-facing error handling
-- Dark mode support mandatory if platform supports theming
-- Reference aesthetic quality: Linear.app, Stripe.com — minimal, confident, sophisticated
+| Constraint | Rationale |
+|------------|-----------|
+| Scanner before manual audit | Reproducible baseline; manual work targets gaps |
+| No test suite = **P0** | Untested code is not release-ready |
+| No major deps without approval | Scope and supply-chain control |
+| Do not change core business logic unless broken | Release hardening ≠ feature rework |
+| Match existing code style | Consistent diffs, easier review |
+| Ambiguous feature → simplest correct version + flag | Never leave half-done |
+| Interactive elements need hover/active/focus/disabled | Commercial UI baseline |
+| Async ops need try/catch + user-facing errors | Users must never see raw stack traces |
+| Dark mode if platform supports theming | Expected in modern products |
 
-## What To Do When Blocked
+### Anti-Rationalization
 
-If a phase reveals a deeper issue that blocks progress:
+| Agent impulse | Why it fails | Required action |
+|---------------|--------------|-----------------|
+| "Tests would take too long" | Regressions ship silently | Flag P0; add minimal smoke tests or document blocker |
+| "console.log is fine for now" | Debug noise in production | Remove or gate behind `import.meta.env.DEV` |
+| "A11y can wait" | Legal/reputation risk | Complete Step 5 or mark [POSTPONE] with user approval |
+| "I'll skip the approval gate" | User loses control of scope | Always wait for "proceed" in full protocol |
+| "Scanner is clean, we're done" | Scanner catches patterns, not behavior | Run manual smoke tests + stack tools |
+| "One big commit is faster" | Rollback becomes impossible | Commit per execution step |
 
-1. **Document the blocker clearly** — state what's blocked, why, and which phase/step it halts
-2. **Present options** — the user may:
-   - **Fix and continue** — resolve the blocker immediately and resume the phase
-   - **Postpone and continue** — mark the blocker [POSTPONE], skip affected steps, and proceed with the rest
-   - **Stop and escalate** — pause the entire process if the blocker is fundamental
-3. **Never silently skip blockers** — every blocker must appear in the audit report and status updates
+## When Blocked
+
+1. **Document** — what's blocked, why, which step it halts
+2. **Present options** — fix & continue | [POSTPONE] & continue | stop & escalate
+3. **Never silently skip** — every blocker appears in audit and status updates
 
 ## CI Integration
 
-The audit scanner can be integrated into CI pipelines for continuous release-readiness checks:
-
 ```yaml
-# GitHub Actions example
+# See assets/github-actions-release-audit.yml.example for full workflow
 - name: Release Audit
   run: python scripts/release_audit_scanner.py . --format json --severity-threshold P1
 ```
 
-Pre-commit hook example:
+Pre-commit hook:
 
 ```bash
-#!/bin/bash
-# .git/hooks/pre-commit or via husky/lint-staged
-python scripts/release_audit_scanner.py . --format json --severity-threshold P0
-if [ $? -ne 0 ]; then
-  echo "Release audit failed. Fix P0 issues before committing."
-  exit 1
-fi
+python scripts/release_audit_scanner.py . --format json --severity-threshold P0 || exit 1
 ```
+
+## Reference Files (load on demand)
+
+| File | Read when |
+|------|-----------|
+| `references/decision-rules.md` | Choosing mode, exclusions, scope boundaries |
+| `references/audit-templates.md` | Formatting audit report, status updates, sign-off |
+| `references/stack-audit-guides.md` | Stack detected; need tool commands |
+| `references/quality-gates.md` | Reaching a quality gate during execution |
+| `references/execution-protocol.md` | Starting Phase 3 or need step detail / rollback |
+| `references/deploy-checklist.md` | User is deploying or asks "ready to deploy?" |
+| `assets/.release-audit-ignore.example` | Creating `.release-audit-ignore` |
+| `assets/github-actions-release-audit.yml.example` | Setting up CI |
+
+## Available Scripts
+
+| Script | Purpose |
+|--------|---------|
+| `scripts/release_audit_scanner.py` | Pattern scan: TODOs, secrets, debug stmts, placeholders, empty catches |
+
+```bash
+python scripts/release_audit_scanner.py <project-root> [--quick] [--format json|markdown] [--severity-threshold P0|P1|P2|P3] [--exclude 'vendor/**'] [--no-audit-ignore]
+```
+
+Exit code `1` when P0 blockers exist — use in CI gates.
