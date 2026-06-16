@@ -2,6 +2,8 @@
 
 Detailed execution steps, status update format, and final sanity check procedures.
 
+> **Related:** Mode selection → `decision-rules.md` | Output templates → `audit-templates.md` | Stack tools → `stack-audit-guides.md` | Deploy → `deploy-checklist.md`
+
 > **⚠️ Cross-Step Dependencies:** Steps **must** be completed in order. Later steps depend on earlier ones — you cannot polish UI (Step 3) if core features are broken (Step 2), nor harden security (Step 6) on an unstable codebase (Step 1). The ordering exists for a reason. Do not reorder or skip steps.
 
 ---
@@ -159,24 +161,7 @@ Apply the design system and complete all visual states.
 
 ## Status Update Format
 
-After each execution step, provide a brief status update:
-
-```
-### Step N: [Step Name] — Complete
-
-**Completed:**
-- Item 1
-- Item 2
-
-**Decisions made:**
-- [Decision]: [Rationale]
-
-**Postponed:**
-- [P3] Item description — reason for postponement
-
-**Issues encountered:**
-- [Description] — how resolved (or flag for discussion)
-```
+After each execution step, use the **Status Update** template in `audit-templates.md` (includes an Evidence section for verification-before-completion).
 
 ---
 
@@ -223,25 +208,7 @@ If any forbidden patterns remain, list them with file paths and ask user: fix or
 
 ### Release Sign-off Template
 
-```
-Release Sign-off
-=================
-Project: _______________________
-Version: _______________________
-Date:    _______________________
-
-[ ] All audit scanner checks pass
-[ ] All manual smoke tests pass
-[ ] No known P0/P1 bugs remaining
-[ ] Security review complete (Step 6)
-[ ] Accessibility review complete (Step 5)
-[ ] Fresh-clone test: new dev can run in <15 min
-[ ] CHANGELOG.md updated
-[ ] LICENSE file present
-
-Sign-off: _______________________  Date: __________
-Notes:
-```
+Use the **Release Sign-off** template in `audit-templates.md`. For production deploys, also complete `deploy-checklist.md`.
 
 ---
 

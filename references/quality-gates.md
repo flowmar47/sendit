@@ -2,6 +2,8 @@
 
 The 10 mandatory quality gates. Apply all that are relevant to the project type. Skip a gate only if the project genuinely does not involve that domain (e.g., skip "Auth/Security" for a static landing page, but document the skip decision).
 
+> **Related:** Skip decisions → `decision-rules.md` | Stack-specific commands → `stack-audit-guides.md` | Sign-off → `audit-templates.md`
+
 ---
 
 ## Skippability Guide

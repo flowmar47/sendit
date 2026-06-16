@@ -1,0 +1,54 @@
+# Example GitHub Actions workflow for Sendit release audit
+#
+# Copy to: .github/workflows/release-audit.yml
+# Adjust Python version and severity threshold as needed.
+
+name: Release Audit
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run release audit scanner
+        run: |
+          python scripts/release_audit_scanner.py . \
+            --format json \
+            --severity-threshold P1 \
+            --quick \
+            > audit-report.json
+        # Exit code 1 when P0 blockers exist (scanner default)
+
+      - name: Upload audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-audit-report
+          path: audit-report.json
+          retention-days: 30
+
+      - name: Summarize findings
+        if: always()
+        run: |
+          python -c "
+          import json, sys
+          with open('audit-report.json') as f:
+              r = json.load(f)
+          s = r.get('summary', {})
+          print(f\"P0: {s.get('P0_blocker', 0)} | P1: {s.get('P1_high', 0)} | Total: {r.get('total_findings', 0)}\")
+          if s.get('P0_blocker', 0) > 0:
+              sys.exit(1)
+          "
