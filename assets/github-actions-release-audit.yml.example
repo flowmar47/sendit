@@ -1,7 +1,7 @@
 # Example GitHub Actions workflow for Sendit release audit
 #
 # Copy to: .github/workflows/release-audit.yml
-# Adjust Python version and severity threshold as needed.
+# Adjust Python version, --fail-on threshold, and scan scope as needed.
 
 name: Release Audit
 
@@ -12,6 +12,10 @@ on:
     branches: [main, master]
   workflow_dispatch:
 
+permissions:
+  contents: read
+  security-events: write
+
 jobs:
   audit:
     runs-on: ubuntu-latest
@@ -21,34 +25,53 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
 
-      - name: Run release audit scanner
+      - name: Run release audit scanner (SARIF)
+        id: sarif_scan
+        continue-on-error: true
         run: |
-          python scripts/release_audit_scanner.py . \
+          python3 scripts/release_audit_scanner.py . \
+            --format sarif \
+            --severity-threshold P1 \
+            --quick \
+            --fail-on none \
+            > audit-report.sarif
+
+      - name: Upload SARIF to GitHub Code Scanning
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: audit-report.sarif
+          category: sendit-release-audit
+
+      - name: Run release audit gate (JSON)
+        run: |
+          python3 scripts/release_audit_scanner.py . \
             --format json \
             --severity-threshold P1 \
             --quick \
+            --fail-on P0 \
             > audit-report.json
-        # Exit code 1 when P0 blockers exist (scanner default)
 
       - name: Upload audit report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: release-audit-report
-          path: audit-report.json
+          path: |
+            audit-report.json
+            audit-report.sarif
           retention-days: 30
 
       - name: Summarize findings
         if: always()
         run: |
-          python -c "
-          import json, sys
+          python3 -c "
+          import json
           with open('audit-report.json') as f:
               r = json.load(f)
           s = r.get('summary', {})
-          print(f\"P0: {s.get('P0_blocker', 0)} | P1: {s.get('P1_high', 0)} | Total: {r.get('total_findings', 0)}\")
-          if s.get('P0_blocker', 0) > 0:
-              sys.exit(1)
+          stacks = ', '.join(r.get('detected_stacks', [])) or 'none'
+          print(f'Stacks: {stacks} | P0: {s.get(\"P0_blocker\", 0)} | P1: {s.get(\"P1_high\", 0)} | Total: {r.get(\"total_findings\", 0)}')
           "

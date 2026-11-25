@@ -15,8 +15,8 @@ compatibility: >-
   tools (tsc, eslint, ruff, clippy, go vet, Lighthouse, axe) improve audit depth
   when installed. Network access helps for dependency audits and Lighthouse.
 metadata:
-  version: "2.0"
-  author: ohms
+  version: "2.1"
+  author: flowmar47
 ---
 
 # Sendit
@@ -72,7 +72,7 @@ Phase 4: Final Sanity   → re-scan + verify (evidence required)
 **3. Run the scanner** (always first — automated before manual):
 
 ```bash
-python scripts/release_audit_scanner.py <project-root> [--format json|markdown]
+python3 scripts/release_audit_scanner.py <project-root> [--format markdown|json|sarif]
 ```
 
 **4. Supplement with stack tools** — see Tool Recommendations in `references/stack-audit-guides.md` for the detected stack.
@@ -152,7 +152,7 @@ python scripts/release_audit_scanner.py <project-root> --quick
 3. Offer full audit escalation
 4. **Do not** run manual audit or approval gate
 
-CI mode: `--format json --severity-threshold P0` (exit code 1 on blockers).
+CI mode: `--format json --severity-threshold P1 --fail-on P0` (exit code 1 on blockers). Also supports `--format sarif`, `--staged`, and `--diff <ref>`.
 
 ## Core Constraints (Non-Negotiable)
 
@@ -190,13 +190,13 @@ CI mode: `--format json --severity-threshold P0` (exit code 1 on blockers).
 ```yaml
 # See assets/github-actions-release-audit.yml.example for full workflow
 - name: Release Audit
-  run: python scripts/release_audit_scanner.py . --format json --severity-threshold P1
+  run: python3 scripts/release_audit_scanner.py . --format json --severity-threshold P1 --fail-on P0
 ```
 
 Pre-commit hook:
 
 ```bash
-python scripts/release_audit_scanner.py . --format json --severity-threshold P0 || exit 1
+python3 scripts/release_audit_scanner.py . --staged --format json --fail-on P0 || exit 1
 ```
 
 ## Reference Files (load on demand)
@@ -219,7 +219,7 @@ python scripts/release_audit_scanner.py . --format json --severity-threshold P0 
 | `scripts/release_audit_scanner.py` | Pattern scan: TODOs, secrets, debug stmts, placeholders, empty catches |
 
 ```bash
-python scripts/release_audit_scanner.py <project-root> [--quick] [--format json|markdown] [--severity-threshold P0|P1|P2|P3] [--exclude 'vendor/**'] [--no-audit-ignore]
+python3 scripts/release_audit_scanner.py <project-root> [--quick] [--format markdown|json|sarif] [--severity-threshold P0|P1|P2|P3] [--fail-on P0|P1|P2|P3|none] [--staged | --diff <ref>] [--exclude 'vendor/**'] [--max-file-bytes 2097152] [--no-audit-ignore]
 ```
 
-Exit code `1` when P0 blockers exist — use in CI gates.
+Exit code `1` when findings meet `--fail-on` (default `P0`) — use in CI gates. Reports `detected_stacks` in Markdown and JSON output.

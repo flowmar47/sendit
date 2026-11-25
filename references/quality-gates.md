@@ -123,7 +123,7 @@ npx playwright test --grep "network error|offline|error page"
 
 | Metric | Target | Why |
 |--------|--------|-----|
-| LCP (Largest Contentful Paint) | < 2.5s | Good Core Web Vals threshold |
+| LCP (Largest Contentful Paint) | < 2.5s | Good Core Web Vitals threshold |
 | INP (Interaction to Next Paint) | < 200ms | Responsiveness of all interactions |
 | CLS (Cumulative Layout Shift) | < 0.1 | Visual stability |
 | TTI (Time to Interactive) | < 3.5s | Usable without jank |
