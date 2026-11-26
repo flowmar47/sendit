@@ -1,5 +1,7 @@
 # Sendit
 
+[![CI](https://github.com/flowmar47/sendit/actions/workflows/ci.yml/badge.svg)](https://github.com/flowmar47/sendit/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 > Audit and harden software projects to commercial release standard.
 
 An [Agent Skills](https://agentskills.io) skill and zero-dependency static release scanner that transforms prototype-grade codebases into production-ready products. Combines an automated scanner with a structured 4-phase execution protocol, progressive reference docs, and CI-ready Markdown, JSON, and SARIF 2.1.0 outputs.
