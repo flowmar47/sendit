@@ -66,17 +66,17 @@ class TestDetectors(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             secret_lines = [
-                f'GH_PAT = "{"ghp_" + "1234567890abcdefghij123456"}"',
-                f'GH_FINE = "{"github_pat_" + "1234567890abcdefghij123456"}"',
-                f'ANTHROPIC = "{"sk-ant-" + "api03-abcdef1234567890abcdef"}"',
-                f'GOOGLE = "{"AIza" + "SyDaGmWKa4JsXZ-HjGw7ISLn_3namBGt63g"}"',
-                f'SLACK = "{"xoxb-" + "1234567890-abcdef1234"}"',
-                f'PEM = "{"-----BEGIN RSA " + "PRIVATE KEY-----"}"',
-                'DB1 = "postgresql://admin:s3cr3tPass@db.internal:5432/prod"',
-                'DB2 = "mongodb+srv://user:pa55word@cluster0.example.net/app"',
-                'DB3 = "redis://default:r3disPass@cache.internal:6379/0"',
-                f'AWS = "{"AKIA" + "IOSFODNN7REALKEY1"}"',
-                f'STRIPE = "{"sk_live_" + "51H8xYzAbCdEfGhIjKlMnOpQrStUv"}"',
+                'GH_PAT = "' + "ghp" + "_" + "0" * 26 + '"',
+                'GH_FINE = "' + "github" + "_pat_" + "0" * 26 + '"',
+                'ANTHROPIC = "' + "sk" + "-ant-" + "0" * 24 + '"',
+                'GOOGLE = "' + "AI" + "za" + "0" * 35 + '"',
+                'SLACK = "' + "xoxb" + "-" + "0" * 10 + "-" + "a" * 10 + '"',
+                'PEM = "' + "-----BEGIN RSA " + "PRIVATE KEY-----" + '"',
+                'DB1 = "' + "postgresql" + "://" + "admin" + ":" + "dummy_pw" + '@db.internal:5432/prod"',
+                'DB2 = "' + "mongodb+srv" + "://" + "user" + ":" + "dummy_pw" + '@cluster0.example.net/app"',
+                'DB3 = "' + "redis" + "://" + "default" + ":" + "dummy_pw" + '@cache.internal:6379/0"',
+                'AWS = "' + "AK" + "IA" + "0" * 16 + '"',
+                'STRIPE = "' + "sk" + "_live_" + "0" * 24 + '"',
             ]
             _write(root, "config.py", "\n".join(secret_lines) + "\n")
 
@@ -210,14 +210,14 @@ class TestSkippingAndFiltering(unittest.TestCase):
             _write(root, "types.d.ts", "// TODO: types")
             _write(root, "cypress/screenshots/fail.js", "console.log('shot');")
             _write(root, "apps/web/cypress/screenshots/a.js", "console.log('shot2');")
-            _write(root, ".git/config", "password = 'secretpassword123'")
+            _write(root, ".git/config", "password = '" + "dummy" + "_pass_123'")
             _write(root, ".DS_Store", b"\x00\x01\x02")
-            _write(root, ".env.example", "API_KEY = 'example_key_123456'")
+            _write(root, ".env.example", "API_KEY = '" + "dummy" + "_key_123456'")
             _write(root, ".gitignore", "# TODO: ignore")
             _write(
                 root,
                 ".github/workflows/deploy.yml",
-                f"env:\n  TOKEN: {'ghp_' + '1234567890abcdefghij123456'}\n",
+                "env:\n  TOKEN: " + "ghp" + "_" + "0" * 26 + "\n",
             )
             _write(root, "vendor/lib.js", "console.log('root vendor');")
             _write(root, "packages/ui/vendor/nested/lib.js", "console.log('nested vendor');")
